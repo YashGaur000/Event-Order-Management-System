@@ -5,11 +5,11 @@ services:
     image: postgres:16-alpine
     container_name: eventoms_postgres
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: eventoms
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -47,9 +47,9 @@ services:
       - dev-container
       - --default-log-level=info
     ports:
-      - "19092:19092"
-      - "18081:18081"
-      - "18082:18082"
+      - "${KAFKA_EXTERNAL_PORT}:19092"
+      - "${KAFKA_SCHEMA_REGISTRY_PORT}:18081"
+      - "${KAFKA_PANDAPROXY_PORT}:18082"
     healthcheck:
       test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy'"]
       interval: 10s
@@ -62,16 +62,20 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: eventoms_app
+    env_file:
+      - .env
     environment:
-      OMS_API_HOST: 0.0.0.0
-      OMS_API_PORT: 8080
-      OMS_DATABASE_URL: postgresql://postgres:postgres@postgres:5432/eventoms
-      OMS_DATABASE_MAX_CONNECTIONS: 10
-      OMS_EVENTS_BROKER_URL: kafka:9092
-      OMS_EVENTS_TOPIC_PREFIX: oms
-      OMS_WORKERS_OUTBOX_POLL_INTERVAL_SECS: 5
+      OMS_DATABASE_URL: ${OMS_DATABASE_URL}
+      OMS_API_HOST: ${OMS_API_HOST}
+      OMS_API_PORT: ${OMS_API_PORT}
+      OMS_API_JWT_SECRET: ${OMS_API_JWT_SECRET}
+      OMS_DATABASE_MAX_CONNECTIONS: ${OMS_DATABASE_MAX_CONNECTIONS}
+      OMS_EVENTS_BROKER_URL: ${OMS_EVENTS_BROKER_URL}
+      OMS_EVENTS_TOPIC_PREFIX: ${OMS_EVENTS_TOPIC_PREFIX}
+      OMS_WORKERS_OUTBOX_POLL_INTERVAL_SECS: ${OMS_WORKERS_OUTBOX_POLL_INTERVAL_SECS}
+      RUST_LOG: ${RUST_LOG}
     ports:
-      - "8080:8080"
+      - "${OMS_API_PORT}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,4 +86,5 @@ services:
 
 volumes:
   postgres_data:
+
 

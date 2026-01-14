@@ -14,6 +14,9 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilte
 
 #[tokio::main]
 async fn main() -> Result<()> {
+
+    dotenv::dotenv().ok();
+
     // Initialize tracing
     tracing_subscriber::registry()
         .with(EnvFilter::from_default_env())

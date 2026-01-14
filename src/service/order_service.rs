@@ -48,7 +48,7 @@ impl OrderService {
         }
 
         // Create new order
-        let mut order = Order::new(idempotency_key, items);
+        let order = Order::new(idempotency_key, items);
         order.validate().map_err(|e| anyhow::anyhow!("Order validation failed: {}", e))?;
 
         // Create domain event
@@ -133,19 +133,19 @@ impl OrderService {
         let mut tx = pool.begin().await?;
 
         // Update order within transaction
-        // Note: We need to add an update_in_tx method, but for now we'll do it directly
-        let rows_affected = sqlx::query!(
+        // Use runtime query for enum support
+        let rows_affected = sqlx::query(
             r#"
             UPDATE orders
-            SET state = $1, version = $2, updated_at = $3
+            SET state = $1::order_state, version = $2, updated_at = $3
             WHERE id = $4 AND version = $5
             "#,
-            order.state,
-            order.version,
-            order.updated_at,
-            order.id,
-            order.version - 1
         )
+        .bind(order.state)
+        .bind(order.version)
+        .bind(order.updated_at)
+        .bind(order.id)
+        .bind(order.version - 1)
         .execute(&mut *tx)
         .await?;
 

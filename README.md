@@ -81,7 +81,7 @@ src/
    cargo install sqlx-cli --features postgres
 
    # Run migrations
-   sqlx migrate run --database-url postgresql://postgres:postgres@localhost:5432/eventoms
+   sqlx migrate run --database-url postgresql://postgres:Postgres1.@localhost:5433/eventoms
    ```
 
 4. **Set up environment variables:**
@@ -183,7 +183,7 @@ Configuration is loaded from environment variables with the `OMS_` prefix:
 |----------|-------------|---------|
 | `OMS_API_HOST` | API server host | `0.0.0.0` |
 | `OMS_API_PORT` | API server port | `8080` |
-| `OMS_DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/eventoms` |
+| `OMS_DATABASE_URL` | PostgreSQL connection string | `postgresql://postgres:Postgres1.@localhost:5433/eventoms` |
 | `OMS_EVENTS_BROKER_URL` | Kafka broker URL | `localhost:9092` |
 | `OMS_WORKERS_OUTBOX_POLL_INTERVAL_SECS` | Outbox polling interval (seconds) | `5` |
 
@@ -279,4 +279,5 @@ RUST_LOG=debug cargo run
 ## License
 
 This project is provided as-is for educational and demonstration purposes.
+
 

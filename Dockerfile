@@ -29,9 +29,12 @@ COPY --from=builder /app/target/release/eventoms_backend /app/eventoms_backend
 # Copy migrations
 COPY --from=builder /app/migrations ./migrations
 
-# Expose port
+# Expose port (can be overridden via OMS_API_PORT env var)
 EXPOSE 8080
 
 # Run the application
+# All configuration is loaded from environment variables
+# See docker-compose.yml and .env file for configuration
 CMD ["./eventoms_backend"]
+
 

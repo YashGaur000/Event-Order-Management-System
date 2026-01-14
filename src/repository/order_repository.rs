@@ -1,4 +1,4 @@
-use crate::domain::Order;
+use crate::domain::{Order, OrderState};
 use async_trait::async_trait;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -46,34 +46,34 @@ impl OrderRepository for PostgresOrderRepository {
         tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
         order: &Order,
     ) -> anyhow::Result<()> {
-        // Insert order
-        sqlx::query!(
+        // Insert order - cast enum to text for SQLx compatibility
+        sqlx::query(
             r#"
             INSERT INTO orders (id, idempotency_key, state, version, created_at, updated_at)
-            VALUES ($1, $2, $3, $4, $5, $6)
+            VALUES ($1, $2, $3::order_state, $4, $5, $6)
             "#,
-            order.id,
-            order.idempotency_key,
-            order.state,
-            order.version,
-            order.created_at,
-            order.updated_at
         )
+        .bind(order.id)
+        .bind(order.idempotency_key)
+        .bind(order.state)
+        .bind(order.version)
+        .bind(order.created_at)
+        .bind(order.updated_at)
         .execute(&mut **tx)
         .await?;
 
-        // Insert order items
+        // Insert order items - cast NUMERIC to DOUBLE PRECISION
         for item in &order.items {
-            sqlx::query!(
+            sqlx::query(
                 r#"
                 INSERT INTO order_items (order_id, product_id, quantity, unit_price)
-                VALUES ($1, $2, $3, $4)
+                VALUES ($1, $2, $3, $4::DOUBLE PRECISION)
                 "#,
-                order.id,
-                item.product_id,
-                item.quantity as i32,
-                item.unit_price
             )
+            .bind(order.id)
+            .bind(&item.product_id)
+            .bind(item.quantity as i32)
+            .bind(item.unit_price)
             .execute(&mut **tx)
             .await?;
         }
@@ -82,14 +82,15 @@ impl OrderRepository for PostgresOrderRepository {
     }
 
     async fn find_by_id(&self, id: Uuid) -> anyhow::Result<Option<Order>> {
-        let order_row = sqlx::query!(
+        // Use runtime query for enum support
+        let order_row = sqlx::query_as::<_, OrderRow>(
             r#"
             SELECT id, idempotency_key, state, version, created_at, updated_at
             FROM orders
             WHERE id = $1
             "#,
-            id
         )
+        .bind(id)
         .fetch_optional(&self.pool)
         .await?;
 
@@ -97,16 +98,16 @@ impl OrderRepository for PostgresOrderRepository {
             return Ok(None);
         };
 
-        let items = sqlx::query_as!(
-            OrderItemRow,
+        // Cast NUMERIC to DOUBLE PRECISION for unit_price
+        let items = sqlx::query_as::<_, OrderItemRow>(
             r#"
-            SELECT product_id, quantity, unit_price
+            SELECT product_id, quantity, unit_price::DOUBLE PRECISION as unit_price
             FROM order_items
             WHERE order_id = $1
             ORDER BY product_id
             "#,
-            id
         )
+        .bind(id)
         .fetch_all(&self.pool)
         .await?;
 
@@ -131,14 +132,15 @@ impl OrderRepository for PostgresOrderRepository {
     }
 
     async fn find_by_idempotency_key(&self, key: Uuid) -> anyhow::Result<Option<Order>> {
-        let order_row = sqlx::query!(
+        // Use runtime query for enum support
+        let order_row = sqlx::query_as::<_, OrderRow>(
             r#"
             SELECT id, idempotency_key, state, version, created_at, updated_at
             FROM orders
             WHERE idempotency_key = $1
             "#,
-            key
         )
+        .bind(key)
         .fetch_optional(&self.pool)
         .await?;
 
@@ -146,16 +148,16 @@ impl OrderRepository for PostgresOrderRepository {
             return Ok(None);
         };
 
-        let items = sqlx::query_as!(
-            OrderItemRow,
+        // Cast NUMERIC to DOUBLE PRECISION for unit_price
+        let items = sqlx::query_as::<_, OrderItemRow>(
             r#"
-            SELECT product_id, quantity, unit_price
+            SELECT product_id, quantity, unit_price::DOUBLE PRECISION as unit_price
             FROM order_items
             WHERE order_id = $1
             ORDER BY product_id
             "#,
-            order_row.id
         )
+        .bind(order_row.id)
         .fetch_all(&self.pool)
         .await?;
 
@@ -180,18 +182,19 @@ impl OrderRepository for PostgresOrderRepository {
     }
 
     async fn update(&self, order: &Order) -> anyhow::Result<()> {
-        let rows_affected = sqlx::query!(
+        // Use runtime query for enum support
+        let rows_affected = sqlx::query(
             r#"
             UPDATE orders
-            SET state = $1, version = $2, updated_at = $3
+            SET state = $1::order_state, version = $2, updated_at = $3
             WHERE id = $4 AND version = $5
             "#,
-            order.state,
-            order.version,
-            order.updated_at,
-            order.id,
-            order.version - 1 // Optimistic locking: expect previous version
         )
+        .bind(order.state)
+        .bind(order.version)
+        .bind(order.updated_at)
+        .bind(order.id)
+        .bind(order.version - 1) // Optimistic locking: expect previous version
         .execute(&self.pool)
         .await?;
 
@@ -209,7 +212,18 @@ impl OrderRepository for PostgresOrderRepository {
     }
 }
 
-// Helper struct for querying order items
+// Helper structs for querying orders and order items
+#[derive(sqlx::FromRow)]
+struct OrderRow {
+    id: Uuid,
+    idempotency_key: Uuid,
+    state: OrderState,
+    version: i64,
+    created_at: chrono::DateTime<chrono::Utc>,
+    updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+#[derive(sqlx::FromRow)]
 struct OrderItemRow {
     product_id: String,
     quantity: i32,

@@ -35,14 +35,15 @@ pub struct WorkersConfig {
 
 impl Config {
     pub fn load() -> anyhow::Result<Self> {
+        // Load configuration from environment variables with OMS_ prefix
+        // Environment variables take precedence over defaults
+        // Values can come from .env file (loaded via dotenv in main) or system environment
         let config = config::Config::builder()
             .add_source(config::Environment::with_prefix("OMS"))
+            // Non-sensitive defaults only - sensitive values must come from .env
             .set_default("api.host", "0.0.0.0")?
             .set_default("api.port", 8080)?
-            .set_default("api.jwt_secret", "change-me-in-production")?
-            .set_default("database.url", "postgresql://postgres:postgres1.@localhost:5432/eventoms")?
             .set_default("database.max_connections", 10)?
-            .set_default("events.broker_url", "localhost:9092")?
             .set_default("events.topic_prefix", "oms")?
             .set_default("workers.outbox_poll_interval_secs", 5)?
             .build()?;

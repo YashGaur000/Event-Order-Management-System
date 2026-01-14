@@ -46,3 +46,4 @@ CREATE INDEX idx_outbox_events_dispatched_at ON outbox_events(dispatched_at) WHE
 -- Create index on order_id for filtering
 CREATE INDEX idx_outbox_events_order_id ON outbox_events(order_id);
 
+
